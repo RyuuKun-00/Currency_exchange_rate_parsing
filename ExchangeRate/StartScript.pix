@@ -1,0 +1,874 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Script xmlns:i="http://www.w3.org/2001/XMLSchema-instance" z:Id="i1" xmlns:z="http://schemas.microsoft.com/2003/10/Serialization/" xmlns="http://schemas.datacontract.org/2004/07/BR.Logic">
+  <CompilationType>CSharp</CompilationType>
+  <Description i:nil="true" />
+  <Id>071deba6-2ad8-4fd2-8754-457d6e2a43fa</Id>
+  <Logic z:Id="i2" i:type="ExecutedStep">
+    <Childs>
+      <AbstractStep z:Id="i3" i:type="CommentStep">
+        <Childs />
+        <Id>ad1956e4-3d73-42d3-a293-20dd3f2ce0de</Id>
+        <Parent z:Ref="i2" />
+        <PropertyValues />
+        <SelectedOptionId i:nil="true" />
+        <IsCollapsed>false</IsCollapsed>
+        <Text>СТАРТОВЫЙ СКРИПТ
+В связи с ограничениями PIX Studio в 42 шага, нет возможности выполнить это задание с использлванием активностей, поэтому всё делается во втором скрипте!
+Небольшое описание возможностей:
+1.  если нет БД она создаётся;
+2. заполняется бд курсом валют от указанной в начале даты.
+3. В бд вся информация хранится в двух таблицах (описание курса, и описание валюты)</Text>
+      </AbstractStep>
+      <AbstractStep z:Id="i4" i:type="ExecutedStep">
+        <Childs>
+          <AbstractStep z:Id="i5" i:type="ExecutedStep">
+            <Childs>
+              <AbstractStep z:Id="i6" i:type="ExecutedStep">
+                <Childs />
+                <Id>ff21d700-4431-4676-9537-2adc82254e9a</Id>
+                <Parent z:Ref="i5" />
+                <PropertyValues>
+                  <PropertyValue z:Id="i7">
+                    <PropertyName>CSCode</PropertyName>
+                    <_dataType>Value</_dataType>
+                    <_expression i:nil="true" />
+                    <_screenShotBase64 i:nil="true" />
+                    <_value xmlns:d11p1="http://www.w3.org/2001/XMLSchema" i:type="d11p1:string">// Валидация входных данных
+if (String.IsNullOrEmpty(p_UserName.Trim()) ||
+    String.IsNullOrEmpty(p_UserPassword.Trim()) ||
+    String.IsNullOrEmpty(p_ServerAddress.Trim()) ||
+    String.IsNullOrEmpty(p_DatabaseName.Trim())){
+    throw new Exception("Данные введены не полностью."+
+    "\nВведите все поля: Логин, пароль, адресБД!");
+}</_value>
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                </PropertyValues>
+                <SelectedOptionId i:nil="true" />
+                <AutoCloseMode>None</AutoCloseMode>
+                <EnableStatus>true</EnableStatus>
+                <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+                <RetryCount>-1</RetryCount>
+                <Text>Валидация входных данных</Text>
+                <_activityFullName>BR.Core.Base.ExecuteCSCode</_activityFullName>
+              </AbstractStep>
+              <AbstractStep z:Id="i8" i:type="ExecutedStep">
+                <Childs />
+                <Id>2d6703ed-5e69-4b17-b3fe-10e1e269fbe0</Id>
+                <Parent z:Ref="i5" />
+                <PropertyValues>
+                  <PropertyValue z:Id="i9">
+                    <PropertyName>CSCode</PropertyName>
+                    <_dataType>Value</_dataType>
+                    <_expression i:nil="true" />
+                    <_screenShotBase64 i:nil="true" />
+                    <_value xmlns:d11p1="http://www.w3.org/2001/XMLSchema" i:type="d11p1:string">//===============================================================
+//  Небольшое соглашение по коду!!!!
+
+//  L_[NameParam] - это переменные
+//  M_[NameMethod] - это метод
+
+//  L_[NameClass]_[NameParam] - это локальная переменная класса
+//  M_[NameClass]_[NameMethod] - это локальный метод класса
+
+//===============================================================
+//               БЛОК ИНИЦИАЛИАЗЦИИ ПЕРЕМЕННЫХ
+//===============================================================
+
+
+string L_UserName = p_UserName.Trim();
+string L_UserPassword = p_UserPassword.Trim();
+string L_ServerAddress = p_ServerAddress.Trim();
+string L_DatabaseName = p_DatabaseName.Trim();
+DateOnly L_DateParse = p_DateParse;
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//                          ПЕРЕМЕННЫЕ для
+//    имитации недо класса представляющий собой дроступ к БД
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+NpgsqlConnection? L_Npgsql_Connection = null;
+string L_Npgsql_ConnectionString = "";
+bool L_Npgsql_IsDisposed = true;
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//                          ПЕРЕМЕННЫЕ для
+//    имитации недо класса представляющий собой клиент
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+HttpClient? L_HttpClient_HttpClient = null;
+bool L_HttpClient_IsDisposed = true;
+const string L_HttpClient_ExchangeRate = "https://www.cbr.ru/scripts/XML_daily.asp?date_req=";
+//===============================================================
+//              Основной код выпонения программы
+//===============================================================
+
+// Вызов основного метода
+
+Task.Run(Main)
+    .Wait();
+
+//===============================================================
+
+// Реализация основного метода
+async Task Main(){
+
+    // Создаём подключение к БД (Курс валют)
+    M_Npgsql_RepositoryInit(L_DatabaseName);
+    // Открываем соединение к БД (Курс валют)
+    var isOpen = await M_Npgsql_ConnectionOpen();
+    
+    // Проверка на открытие, если не удача,
+    // то вызываем метод восттановления БД (Курс валют)
+    if(!isOpen){
+        M_Npgsql_Dispose();
+        var isRecovery = await M_DBRecovery_Start();
+        
+        if(!isRecovery){
+            throw new Exception($"[Main] Не удалось воостановить/инициализировать БД: {L_DatabaseName}");
+        }
+        
+        // Подключаемся уже к созданной БД
+        M_Npgsql_RepositoryInit(L_DatabaseName);
+        
+        await M_Npgsql_ConnectionOpen();
+    }
+    
+    var rate = await M_Npgsql_GetExchangeRate();
+    
+    // Дата парсинга, если нет последней, то с указанной
+    DateOnly date = rate?.Item2 ?? L_DateParse;
+    DateOnly currentDate = DateOnly.FromDateTime(DateTime.Now);
+    
+    if(date &gt; currentDate){
+        throw new Exception($"[Main] Установленная дата парсинга \"{date}\" не может быть больше текущей даты!");
+    }
+    if(date == currentDate){
+        Result = $"Спаршено записей в кол-ве: 0\n Сегодняшний день уже в бд!";
+    }else{
+        M_HttpClient_ClientInit();
+        int count = 0;
+        while(date &lt;=currentDate){
+            var responce = await M_HttpClient_GetExchangeRate(date);
+            
+            if(!responce.Item1){
+                throw new Exception($"[Main] Не удалось спарсить данные ");
+            }
+            
+            var body = await responce.Item2!.Content.ReadAsStringAsync();
+            var newRates = M_Parser_GetExchangeRate(body);
+            
+            foreach(var newRate in newRates){
+                var result = await M_Npgsql_AddExchangeRate(newRate,date);
+                
+                if(!result){
+                    throw new Exception($"[Main] Не удалось добавить данные в БД!");
+                }
+            }
+            
+            date = date.AddDays(1);
+            count++;
+        }
+        
+        Result = $"Спаршено записей в кол-ве: {count}\n От {rate?.Item2 ?? L_DateParse} - до {currentDate}.";
+    }
+    
+    M_HttpClient_Dispose();
+    
+    M_Npgsql_Dispose();
+}
+
+//===============================================================
+// Имитация недо класса, представляющий собой статический класс создания БД
+// Класс: DBRecovery
+//===============================================================
+// Востанавливаем БД (курс валют)
+async Task&lt;bool&gt; M_DBRecovery_Start(){
+    var isCreated = await M_DBRecovery_CreatingDB();
+    
+    // Проверка на успешное создание БД
+    if(!isCreated){
+        throw new Exception($"[M_DBRecovery_Start] Не удалось воостановить БД. Ошибка при создании БД: {L_DatabaseName}");
+    }
+    
+    var isCreatedTables = await M_DBRecovery_CreatingTablesDB();
+    
+    // Проверка на успешное создание таблиц
+    if(!isCreatedTables){
+        throw new Exception($"[M_DBRecovery_Start] Не удалось воостановить БД. Ошибка при создании таблиц в БД: {L_DatabaseName}");
+    }
+    
+    return true;
+}
+// Метод создания БД
+async Task&lt;bool&gt; M_DBRecovery_CreatingDB(){
+
+    M_Npgsql_Dispose();
+    
+    var mainDB= "postgres";
+    
+    M_Npgsql_RepositoryInit(mainDB);
+    
+    // Открываем соединение к основной БД (postgres)
+    var isOpen = await M_Npgsql_ConnectionOpen();
+    
+    // Проверка на открытие, если не удача
+    if(!isOpen){
+        throw new Exception($"[M_DBRecovery_CreatingDB] Ошибка подключения к основной БД ({mainDB})");
+    }
+    
+    // Проверка на существование БД
+    var isExistDB = await M_Npgsql_IsExist_DB(L_DatabaseName);
+      
+    // Если не существует пытаемся создать
+    if(!isExistDB){
+        string sql = $"CREATE DATABASE \"{L_DatabaseName}\"";
+        
+        var isCreated = await M_Npgsql_ExecuteNonQuery(sql);
+        
+        // Если создать не удалось, то печаль ...
+        if(!isCreated){
+            throw new Exception($"[M_DBRecovery_CreatingDB] Не удалось воостановить БД. Ошибка при создании БД: {L_DatabaseName}");
+        }
+    }
+    
+    // Если бд создали, то избавляемся от текущего подключения к главной БД
+    M_Npgsql_Dispose();
+    
+    return true;
+}
+// Метод создания таблиц в БД
+async Task&lt;bool&gt; M_DBRecovery_CreatingTablesDB(){
+    
+    M_Npgsql_Dispose();
+
+    var isExistDB = await M_DBRecovery_CreatingDB();
+      
+    // Если не существует 
+    if(!isExistDB){
+        throw new Exception($"[M_DBRecovery_CreatingTablesDB] Отсутствует БД: {L_DatabaseName}");
+    }
+    
+    M_Npgsql_RepositoryInit(L_DatabaseName);
+    
+    // Открываем соединение к основной БД (postgres)
+    var isOpen = await M_Npgsql_ConnectionOpen();
+    
+    // Проверка на открытие, если не удача
+    if(!isOpen){
+        throw new Exception($"[M_DBRecovery_CreatingTablesDB] Ошибка подключения к БД ({L_DatabaseName})");
+    }
+    
+    // Создаем таблицу валют
+    string sql = @"
+        CREATE TABLE IF NOT EXISTS currencies (
+            id SERIAL PRIMARY KEY,
+            id_cbr TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            num_code TEXT NOT NULL,
+            char_code TEXT NOT NULL
+        );";
+        
+    var isCreated = await M_Npgsql_ExecuteNonQuery(sql);
+        
+    if(!isCreated){
+        throw new Exception($"[M_DBRecovery_CreatingTablesDB] Не удалось создать таблицу: currencies");
+    }
+    
+    // Создаем таблицу курсов валют
+    sql = @"
+        CREATE TABLE IF NOT EXISTS currency_rates (
+            id SERIAL PRIMARY KEY,
+            id_currency INTEGER REFERENCES currencies(id),
+            nominal INTEGER NOT NULL,
+            rate NUMERIC(18, 6) NOT NULL,
+            rate_date DATE DEFAULT CURRENT_DATE,
+            UNIQUE(id_currency, rate_date) 
+        );";
+      
+    isCreated = await M_Npgsql_ExecuteNonQuery(sql);
+        
+    if(!isCreated){
+        throw new Exception($"[M_DBRecovery_CreatingTablesDB] Не удалось создать таблицу: currency_rates");
+    }
+        
+    // Создаем индекс для таблицы курсов валют, для быстрого получений курсов за день
+    sql = @"CREATE INDEX IF NOT EXISTS currency_rates__rate_date__id_currency ON currency_rates 
+        (rate_date DESC, id_currency);";
+        
+    isCreated = await M_Npgsql_ExecuteNonQuery(sql);
+        
+    if(!isCreated){
+        throw new Exception($"[M_DBRecovery_CreatingTablesDB] Не удалось создать таблицу: currency_rates");
+    }
+    
+    M_Npgsql_Dispose();
+    
+    return true;
+}
+
+//===============================================================
+// Имитация недо класса, представляющий собой дроступ к БД
+// Класс: Npgsql
+//===============================================================
+
+void M_Npgsql_RepositoryInit(string dBName)
+{
+    L_Npgsql_ConnectionString = M_Npgsql_GetConnection(dBName);
+    L_Npgsql_IsDisposed = false;
+}
+    
+// Меод получения строки подключения
+string M_Npgsql_GetConnection(string dBName){
+    return @$"
+        Server={L_ServerAddress};
+        Database={dBName}; 
+        UID={L_UserName};
+        PWD={L_UserPassword}
+        ";
+}
+    
+// Метод открытия соединения
+async Task&lt;bool&gt; M_Npgsql_ConnectionOpen()
+{
+    try{
+        L_Npgsql_Connection = new NpgsqlConnection(L_Npgsql_ConnectionString);
+        if (L_Npgsql_Connection is null)
+        {
+            return false;
+        }
+        await L_Npgsql_Connection.OpenAsync();
+        return true;
+    }catch(Exception ex){
+        return false;
+    }
+    
+}
+    
+// Метод проверки на существование БД
+async Task&lt;bool&gt; M_Npgsql_IsExist_DB(string dBName){
+
+    if (L_Npgsql_Connection is null || L_Npgsql_Connection.FullState == ConnectionState.Closed)
+    {
+        throw new NullReferenceException("[M_Npgsql_IsExist_DB] Перед обращением к БД, нужно открыть подключение методом ConnectionOpen.");
+    }
+    
+    try
+    {
+        string query = "SELECT 1 FROM pg_database WHERE datname = @dbName";
+        using var cmd = new NpgsqlCommand(query, L_Npgsql_Connection);
+        cmd.Parameters.AddWithValue("dbName", dBName);
+        var result = await cmd.ExecuteScalarAsync();
+        return result != null;
+    }
+    catch (Exception ex)
+    {
+        throw new Exception("[M_Npgsql_IsExist_DB] Ошибка при проверке налия БД", ex);
+    }
+}
+    
+// Метод выполнения команд
+async Task&lt;bool&gt; M_Npgsql_ExecuteNonQuery(string query){
+
+    if (L_Npgsql_Connection is null || L_Npgsql_Connection.FullState == ConnectionState.Closed)
+    {
+        throw new NullReferenceException("[M_Npgsql_ExecuteNonQuery] Перед обращением к БД, нужно открыть подключение методом ConnectionOpen.");
+    }
+    try
+    {
+        using var cmd = new NpgsqlCommand(query, L_Npgsql_Connection);
+        await cmd.ExecuteNonQueryAsync();
+        return true;
+    }
+    catch (Exception ex)
+    {
+        throw new Exception("[M_Npgsql_ExecuteNonQuery] Ошибка при выполнении запроса к БД", ex);
+    }
+}
+
+ // (id, rate_date, id_cbr, num_code, char_code, name, nominal, rate )
+async Task&lt;(int,DateOnly,string,string,string,string,int,decimal)?&gt; M_Npgsql_GetExchangeRate(DateOnly? date = null){
+    string? dateStr = date?.ToString("yyyy.MM.dd");
+    string query = $@"
+        Select currency_rates.id,currency_rates.rate_date, 
+        currencies.id_cbr, currencies.num_code, 
+        currencies.char_code, currencies.name, 
+        currency_rates.nominal, currency_rates.rate 
+        From currency_rates Join currencies
+        On currency_rates.id_currency = currencies.id
+        {(date is null?"":"WHERE currency_rates.rate_date = '"+dateStr+"'")}
+        ORDER BY currency_rates.rate_date {(date is null?"DESC LIMIT 1":"ASC")};
+    ";
+    
+    var result = await M_Npgsql_ExecuteReader(query);
+    
+    if(result.Count == 0){
+        return null;
+    }
+    
+    return result[0];
+}
+// (id, rate_date, id_cbr, num_code, char_code, name, nominal, rate )
+async Task&lt;List&lt;(int,DateOnly,string,string,string,string,int,decimal)&gt;&gt; M_Npgsql_ExecuteReader(string query){
+
+    if (L_Npgsql_Connection is null || L_Npgsql_Connection.FullState == ConnectionState.Closed)
+    {
+        throw new NullReferenceException("[M_Npgsql_ExecuteNonQuery] Перед обращением к БД, нужно открыть подключение методом ConnectionOpen.");
+    }
+    
+    try
+    {
+        using var cmd = new NpgsqlCommand(query, L_Npgsql_Connection);
+        using var reader = await cmd.ExecuteReaderAsync();
+        
+        var result = new List&lt;(int,DateOnly,string,string,string,string,int,decimal)&gt;();
+        
+        while (await reader.ReadAsync())
+        {
+            result.Add(
+                (
+                    reader.GetInt32(0),
+                    reader.GetFieldValue&lt;DateOnly&gt;(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetInt32(6),
+                    reader.GetDecimal(7)
+                )
+            );
+        }
+        
+        return result;
+    }
+    catch (Exception ex)
+    {
+        throw new Exception($"[M_Npgsql_ExecuteReader] Ошибка при считывании курса из БД: {ex.Message}",ex);
+    }
+}
+
+
+// Метод добавления                     (ID, NumCode, CharCode, Nominal, Name, Value)
+async Task&lt;bool&gt; M_Npgsql_AddExchangeRate((string,string,string,int,string,decimal) rate,DateOnly date){
+    string query = $@"
+        WITH ins_currencies AS (
+            INSERT INTO currencies (id_cbr,name,num_code,char_code)
+            VALUES ('{rate.Item1}','{rate.Item5}','{rate.Item2}','{rate.Item3}')
+            ON CONFLICT (id_cbr)
+            DO UPDATE SET id_cbr = EXCLUDED.id_cbr
+            RETURNING id
+        )
+        INSERT INTO currency_rates (id_currency,nominal,rate,rate_date)
+        SELECT id, {rate.Item4},{rate.Item6.ToString().Replace(',', '.')}, '{date.ToString("yyyy-MM-dd")}' FROM ins_currencies;
+        ";
+        
+    string? result = await M_Npgsql_TransactionExecuteNonQuery(query);
+    
+    if(result is not null){
+        throw new Exception($"[M_Npgsql_AddExchangeRate] Ошибка добаления курса в БД: {result}");
+    }
+    
+    return true;
+}
+
+async Task&lt;string?&gt; M_Npgsql_TransactionExecuteNonQuery(string query){
+    if (L_Npgsql_Connection is null || L_Npgsql_Connection.FullState == ConnectionState.Closed)
+    {
+        throw new NullReferenceException("[M_Npgsql_ExecuteNonQuery] Перед обращением к БД, нужно открыть подключение методом ConnectionOpen.");
+    }
+    
+    using var transaction = await L_Npgsql_Connection.BeginTransactionAsync();
+    
+    try
+    {
+        using var cmd = new NpgsqlCommand(query, L_Npgsql_Connection);
+        await cmd.ExecuteNonQueryAsync();
+        await transaction.CommitAsync();
+        return null;
+    }
+    catch (Exception ex)
+    {
+        await transaction.RollbackAsync();
+        return $"[M_Npgsql_TransactionExecuteNonQuery] {ex.Message} ! {query}";
+    }
+}
+    
+    
+// Метод высвобождения соединения
+void M_Npgsql_Dispose()
+{
+    if (L_Npgsql_IsDisposed) return;
+
+    L_Npgsql_IsDisposed = true;
+
+    L_Npgsql_Connection?.Close();
+    L_Npgsql_Connection?.Dispose();
+}
+
+//===============================================================
+//  Инимития класса, для получения курса валют
+//  Класс: HttpClient
+//===============================================================
+
+
+void M_HttpClient_ClientInit(){
+    L_HttpClient_HttpClient = new HttpClient();
+}
+
+async Task&lt;(bool,HttpResponseMessage?)&gt; M_HttpClient_GetExchangeRate(DateOnly date){
+    if (L_HttpClient_HttpClient is null){
+        throw new NullReferenceException("[M_HttpClient_GetExchangeRate] Перед обращением к URL нужно создать: HttpClient");
+    }
+    
+    string url = L_HttpClient_ExchangeRate + date.ToString("dd/MM/yyyy");
+    
+    HttpResponseMessage responce = await L_HttpClient_HttpClient.GetAsync(url);
+    if(responce.StatusCode != System.Net.HttpStatusCode.OK){
+        return (false,null);
+    }
+    
+    return (true, responce);
+}
+
+// Метод высвобождения 
+void M_HttpClient_Dispose()
+{
+    if (L_HttpClient_IsDisposed) return;
+
+    L_HttpClient_IsDisposed = true;
+
+    L_HttpClient_HttpClient?.Dispose();
+}
+
+//===============================================================
+//  Инимития класса, для парсинга курса валют
+//  Класс: Parser
+//===============================================================
+
+List&lt;(string,string,string,int,string,decimal)&gt; M_Parser_GetExchangeRate(string xml){
+    if(String.IsNullOrEmpty(xml)){
+        return new();
+    }
+    
+    XmlDocument xmlDoc = new XmlDocument();
+    
+    xmlDoc.LoadXml(xml);
+    
+    // получим корневой элемент
+    XmlElement? xRoot = xmlDoc.DocumentElement;
+    
+    if (xRoot == null){
+        return new();
+    }
+    
+    // List&lt;(ID, NumCode, CharCode, Nominal, Name, Value)&gt; VunitRate -&gt; вычисляется: Value/Nominal
+    List&lt;(string,string,string,int,string,decimal)&gt; rates = new();
+    
+    // обход всех узлов в корневом элементе
+    foreach (XmlElement xnode in xRoot){
+        // Получем ID элемента
+        string id = xnode.Attributes.GetNamedItem("ID")?.Value ?? 
+            throw new NullReferenceException("[M_Parser_GetExchangeRate] Нет значения ID элемента");
+        
+        string? numCode = null,
+                charCode = null,
+                name = null;
+        int nominal = 0;
+        decimal value = 0;
+               
+        // обходим все дочерние узлы элемента user
+        foreach (XmlNode childnode in xnode.ChildNodes){
+
+            switch(childnode.Name){
+                case "NumCode":
+                    numCode = childnode.InnerText;
+                    break;
+                case "CharCode":
+                    charCode = childnode.InnerText;
+                    break;
+                case "Nominal":
+                    if (!int.TryParse(childnode.InnerText,out int int_result)){
+                        throw new NullReferenceException($"[M_Parser_GetExchangeRate] Не удалось перобразовать строку номинала к числовому виду.");
+                    }
+                    nominal = int_result;
+                    break;
+                case "Name":
+                    name = childnode.InnerText;
+                    break;
+                case "Value":
+                    if (!decimal.TryParse(childnode.InnerText,out decimal decimal_result)){
+                        throw new NullReferenceException("[M_Parser_GetExchangeRate] Не удалось перобразовать строку денежного вида к числовому виду.");
+                    }
+                    value = decimal_result;
+                    break;
+                default:
+                    // Круто новый элемент!
+                    break;
+            }
+        }
+        
+        if(String.IsNullOrEmpty(numCode) ||
+           String.IsNullOrEmpty(charCode) ||
+           String.IsNullOrEmpty(name) ||
+           nominal == 0 ||
+           value == 0)
+        {
+            throw new NullReferenceException("[M_Parser_GetExchangeRate] Не удалось получить объет курса валюты.");
+        }
+        
+        rates.Add((id,numCode,charCode,nominal,name,value));
+        
+    }
+    
+    return rates;
+}</_value>
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                </PropertyValues>
+                <SelectedOptionId i:nil="true" />
+                <AutoCloseMode>None</AutoCloseMode>
+                <EnableStatus>true</EnableStatus>
+                <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+                <RetryCount>-1</RetryCount>
+                <Text>Основной код: парсинг, востановление и/или инициализация БД</Text>
+                <_activityFullName>BR.Core.Base.ExecuteCSCode</_activityFullName>
+              </AbstractStep>
+              <AbstractStep z:Id="i10" i:type="ExecutedStep">
+                <Childs />
+                <Id>32df837b-fe79-4317-bd13-66e3dc24c8b8</Id>
+                <Parent z:Ref="i5" />
+                <PropertyValues>
+                  <PropertyValue z:Id="i11">
+                    <PropertyName>Text</PropertyName>
+                    <_dataType>Expression</_dataType>
+                    <_expression>Result</_expression>
+                    <_screenShotBase64 i:nil="true" />
+                    <_value i:nil="true" />
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                  <PropertyValue z:Id="i12">
+                    <PropertyName>Title</PropertyName>
+                    <_dataType>Expression</_dataType>
+                    <_expression>"Парсин завершён!"</_expression>
+                    <_screenShotBase64 i:nil="true" />
+                    <_value i:nil="true" />
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                </PropertyValues>
+                <SelectedOptionId i:nil="true" />
+                <AutoCloseMode>None</AutoCloseMode>
+                <EnableStatus>true</EnableStatus>
+                <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+                <RetryCount>-1</RetryCount>
+                <Text></Text>
+                <_activityFullName>Activities.Interactive.MessageBox</_activityFullName>
+              </AbstractStep>
+            </Childs>
+            <Id>aa7ea427-ad8b-4fb6-acf4-80f13e987360</Id>
+            <Parent z:Ref="i4" />
+            <PropertyValues />
+            <SelectedOptionId i:nil="true" />
+            <AutoCloseMode>None</AutoCloseMode>
+            <EnableStatus>true</EnableStatus>
+            <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+            <RetryCount>-1</RetryCount>
+            <Text></Text>
+            <_activityFullName>BR.Core.Base.Try</_activityFullName>
+          </AbstractStep>
+          <AbstractStep z:Id="i13" i:type="ExecutedStep">
+            <Childs>
+              <AbstractStep z:Id="i14" i:type="ExecutedStep">
+                <Childs />
+                <Id>9a013832-df73-4127-be7d-db54491f805a</Id>
+                <Parent z:Ref="i13" />
+                <PropertyValues>
+                  <PropertyValue z:Id="i15">
+                    <PropertyName>Level</PropertyName>
+                    <_dataType>Value</_dataType>
+                    <_expression i:nil="true" />
+                    <_screenShotBase64 i:nil="true" />
+                    <_value xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.Core.Base" i:type="d11p1:LogLevel">Error</_value>
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                  <PropertyValue z:Id="i16">
+                    <PropertyName>Text</PropertyName>
+                    <_dataType>Expression</_dataType>
+                    <_expression>$@"{l_ErrorMessage}"</_expression>
+                    <_screenShotBase64 i:nil="true" />
+                    <_value i:nil="true" />
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                </PropertyValues>
+                <SelectedOptionId i:nil="true" />
+                <AutoCloseMode>None</AutoCloseMode>
+                <EnableStatus>true</EnableStatus>
+                <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+                <RetryCount>-1</RetryCount>
+                <Text></Text>
+                <_activityFullName>BR.Core.Base.WriteLog</_activityFullName>
+              </AbstractStep>
+              <AbstractStep z:Id="i17" i:type="ExecutedStep">
+                <Childs />
+                <Id>a7028f1b-996d-4899-9b97-5828f1e62635</Id>
+                <Parent z:Ref="i13" />
+                <PropertyValues>
+                  <PropertyValue z:Id="i18">
+                    <PropertyName>Text</PropertyName>
+                    <_dataType>Expression</_dataType>
+                    <_expression>"Вся информация об ошибке представлена в логе исполнения робота!"</_expression>
+                    <_screenShotBase64 i:nil="true" />
+                    <_value i:nil="true" />
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                  <PropertyValue z:Id="i19">
+                    <PropertyName>Title</PropertyName>
+                    <_dataType>Expression</_dataType>
+                    <_expression>"Ошибка при парсинге курса валют"</_expression>
+                    <_screenShotBase64 i:nil="true" />
+                    <_value i:nil="true" />
+                    <_xpathSettings xmlns:d11p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+                  </PropertyValue>
+                </PropertyValues>
+                <SelectedOptionId i:nil="true" />
+                <AutoCloseMode>None</AutoCloseMode>
+                <EnableStatus>true</EnableStatus>
+                <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+                <RetryCount>-1</RetryCount>
+                <Text></Text>
+                <_activityFullName>Activities.Interactive.MessageBox</_activityFullName>
+              </AbstractStep>
+            </Childs>
+            <Id>2969dae6-5f14-4364-a1d1-0422a5f45538</Id>
+            <Parent z:Ref="i4" />
+            <PropertyValues>
+              <PropertyValue z:Id="i20">
+                <PropertyName>Message</PropertyName>
+                <_dataType>Expression</_dataType>
+                <_expression>l_ErrorMessage</_expression>
+                <_screenShotBase64 i:nil="true" />
+                <_value i:nil="true" />
+                <_xpathSettings xmlns:d9p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+              </PropertyValue>
+              <PropertyValue z:Id="i21">
+                <PropertyName>Exception</PropertyName>
+                <_dataType>Expression</_dataType>
+                <_expression>l_Error</_expression>
+                <_screenShotBase64 i:nil="true" />
+                <_value i:nil="true" />
+                <_xpathSettings xmlns:d9p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+              </PropertyValue>
+              <PropertyValue z:Id="i22">
+                <PropertyName>StackTrace</PropertyName>
+                <_dataType>Expression</_dataType>
+                <_expression>l_Stack</_expression>
+                <_screenShotBase64 i:nil="true" />
+                <_value i:nil="true" />
+                <_xpathSettings xmlns:d9p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+              </PropertyValue>
+              <PropertyValue z:Id="i23">
+                <PropertyName>Source</PropertyName>
+                <_dataType>Expression</_dataType>
+                <_expression>l_Source</_expression>
+                <_screenShotBase64 i:nil="true" />
+                <_value i:nil="true" />
+                <_xpathSettings xmlns:d9p1="http://schemas.datacontract.org/2004/07/BR.XPath" i:nil="true" />
+              </PropertyValue>
+            </PropertyValues>
+            <SelectedOptionId i:nil="true" />
+            <AutoCloseMode>None</AutoCloseMode>
+            <EnableStatus>true</EnableStatus>
+            <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+            <RetryCount>-1</RetryCount>
+            <Text></Text>
+            <_activityFullName>BR.Core.Base.Catch</_activityFullName>
+          </AbstractStep>
+          <AbstractStep z:Id="i24" i:type="ExecutedStep">
+            <Childs />
+            <Id>24dba645-b86b-46ea-9fae-9d25e656bf87</Id>
+            <Parent z:Ref="i4" />
+            <PropertyValues />
+            <SelectedOptionId i:nil="true" />
+            <AutoCloseMode>None</AutoCloseMode>
+            <EnableStatus>true</EnableStatus>
+            <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+            <RetryCount>-1</RetryCount>
+            <Text></Text>
+            <_activityFullName>BR.Core.Base.Finally</_activityFullName>
+          </AbstractStep>
+        </Childs>
+        <Id>dcf88d91-58db-4a8b-b43e-4971e0c45cfd</Id>
+        <Parent z:Ref="i2" />
+        <PropertyValues />
+        <SelectedOptionId i:nil="true" />
+        <AutoCloseMode>None</AutoCloseMode>
+        <EnableStatus>true</EnableStatus>
+        <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+        <RetryCount>-1</RetryCount>
+        <Text></Text>
+        <_activityFullName>BR.Core.Base.TryCatch</_activityFullName>
+      </AbstractStep>
+    </Childs>
+    <Id>7a32ca3b-fb71-4a0e-ac23-33345bc0839e</Id>
+    <Parent i:nil="true" />
+    <PropertyValues />
+    <SelectedOptionId i:nil="true" />
+    <AutoCloseMode>None</AutoCloseMode>
+    <EnableStatus>true</EnableStatus>
+    <ExceptionHandlingMode>Default</ExceptionHandlingMode>
+    <RetryCount>-1</RetryCount>
+    <Text></Text>
+    <_activityFullName>BR.Core.Base.Container</_activityFullName>
+  </Logic>
+  <Name>StartScript.pix</Name>
+  <Namespaces xmlns:d2p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+  <Params>
+    <Parameter z:Id="i25">
+      <DefaultValueExpression>"postgres"</DefaultValueExpression>
+      <Description>Логин (от postgreSQL)</Description>
+      <Name>p_UserName</Name>
+      <RunnerType>None</RunnerType>
+      <TypeString>System.String</TypeString>
+    </Parameter>
+    <Parameter z:Id="i26">
+      <DefaultValueExpression>"12345678"</DefaultValueExpression>
+      <Description>Пароль (от postgreSQL)</Description>
+      <Name>p_UserPassword</Name>
+      <RunnerType>None</RunnerType>
+      <TypeString>System.String</TypeString>
+    </Parameter>
+    <Parameter z:Id="i27">
+      <DefaultValueExpression>"localhost,5432"</DefaultValueExpression>
+      <Description>Адрес БД ([ХОСТ],[ПОРТ])</Description>
+      <Name>p_ServerAddress</Name>
+      <RunnerType>None</RunnerType>
+      <TypeString>System.String</TypeString>
+    </Parameter>
+    <Parameter z:Id="i28">
+      <DefaultValueExpression>"ExchangeRate"</DefaultValueExpression>
+      <Description>Название БД</Description>
+      <Name>p_DatabaseName</Name>
+      <RunnerType>Freeze</RunnerType>
+      <TypeString>System.String</TypeString>
+    </Parameter>
+    <Parameter z:Id="i29">
+      <DefaultValueExpression>System.DateOnly.Parse("25.04.2025")</DefaultValueExpression>
+      <Description>Дата начала парсинга</Description>
+      <Name>p_DateParse</Name>
+      <RunnerType>Hidden</RunnerType>
+      <TypeString>System.DateOnly</TypeString>
+    </Parameter>
+  </Params>
+  <PlatformVersion xmlns:d2p1="http://schemas.datacontract.org/2004/07/System">
+    <d2p1:_Build>6</d2p1:_Build>
+    <d2p1:_Major>2</d2p1:_Major>
+    <d2p1:_Minor>27</d2p1:_Minor>
+    <d2p1:_Revision>0</d2p1:_Revision>
+  </PlatformVersion>
+  <TemplateVersion xmlns:d2p1="http://schemas.datacontract.org/2004/07/System" i:nil="true" />
+  <Variables xmlns:d2p1="http://schemas.datacontract.org/2004/07/BR.Logic.Params">
+    <d2p1:Variable z:Id="i30">
+      <d2p1:DefaultValueExpression></d2p1:DefaultValueExpression>
+      <d2p1:Description></d2p1:Description>
+      <d2p1:Name>Result</d2p1:Name>
+      <d2p1:TypeString>System.String</d2p1:TypeString>
+    </d2p1:Variable>
+  </Variables>
+  <Version i:nil="true" />
+</Script>
